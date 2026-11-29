@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="IBUKI-VC：息の演技に対応した声質変換の研究サンプル集。息づかいや笑い声まで残したまま、声・セリフ・感情・話す速さを編集します。">
+<title>IBUKI-VC</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: アフレコ台本 — 各セクションは左に「カット番号・TC」の欄を持つ台本の1カット */
+:root{
+  --paper:#F2F5FA; --card:#FFFFFF; --ink:#1A2140; --muted:#636C8A; --line:#D6DDEA;
+  --accent:#E5407A; --accent-soft:#FCE3EC; --sky:#2F6FE8; --sky-soft:#E1EAFC; --ok:#1E9E6A;
+  --f-display:"Dela Gothic One","Hiragino Sans","Noto Sans JP",sans-serif;
+  --f-body:"Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#0F121C; --card:#171B29; --ink:#E7EBF6; --muted:#8C95B0; --line:#2A3148;
+  --accent:#FF6B98; --accent-soft:#3A1A27; --sky:#7EA8FF; --sky-soft:#1B2645; --ok:#45C990; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#0F121C; --card:#171B29; --ink:#E7EBF6; --muted:#8C95B0; --line:#2A3148;
+  --accent:#FF6B98; --accent-soft:#3A1A27; --sky:#7EA8FF; --sky-soft:#1B2645; --ok:#45C990; color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.75}
+.wrap{max-width:1080px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{text-wrap:balance;margin:0}
+h2{font-family:var(--f-display);font-weight:400;font-size:clamp(1.5rem,3.2vw,2.1rem);line-height:1.3}
+p{margin:0}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+
+/* nav */
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--paper)}
+nav.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:color-mix(in srgb,var(--paper) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav.top .wrap{display:flex;align-items:center;gap:20px;height:56px}
+.logo{font-family:var(--f-display);font-size:1.15rem;letter-spacing:.02em}
+.logo b{color:var(--accent);font-weight:400}
+nav.top ul{display:flex;gap:18px;list-style:none;margin:0 0 0 auto;padding:0;font-size:.85rem;color:var(--muted)}
+nav.top a{color:inherit;text-decoration:none}
+nav.top a:hover{color:var(--ink)}
+@media (max-width:760px){nav.top ul{display:none}}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:.72rem;letter-spacing:.08em;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.badge.hot{border-color:var(--accent);color:var(--accent)}
+nav.top .badge{margin-left:auto}
+@media (min-width:761px){nav.top .badge{margin-left:0}}
+
+/* hero */
+.hero{padding-block:56px 40px}
+.hero .wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center}
+@media (max-width:860px){.hero .wrap{grid-template-columns:1fr}}
+.hero .eyebrow{font-family:var(--f-mono);font-size:.78rem;letter-spacing:.08em;color:var(--accent);margin:0 0 12px}
+.hero h1{font-family:var(--f-display);font-weight:400;font-size:clamp(2.2rem,6vw,4rem);line-height:1.18;letter-spacing:.01em}
+.hero h1 em{font-style:normal;color:var(--accent)}
+.hero .lead{margin-top:18px;max-width:34em;color:var(--muted);font-size:1.02rem}
+.hero .ctas{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:10px;border:0;border-radius:999px;padding:12px 22px;font-weight:700;background:var(--ink);color:var(--paper)}
+.btn.accent{background:var(--accent);color:#fff}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink);font-weight:500}
+.btn .ico{width:0;height:0;border-left:10px solid currentColor;border-top:6px solid transparent;border-bottom:6px solid transparent}
+.btn.playing .ico{width:10px;height:12px;border:0;border-left:3px solid currentColor;border-right:3px solid currentColor}
+.reel-steps{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.reel-steps span{font-size:.75rem;padding:2px 9px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--muted);transition:all .2s}
+.reel-steps span.on{background:var(--accent);border-color:var(--accent);color:#fff}
+
+.art{position:relative;aspect-ratio:4/5;max-width:100%;border-radius:22px;overflow:hidden;
+  background:radial-gradient(circle at 30% 25%,var(--accent-soft),transparent 60%),radial-gradient(circle at 80% 80%,var(--sky-soft),transparent 55%),var(--card);border:1px solid var(--line)}
+.art::before{content:"";position:absolute;inset:0;background-image:radial-gradient(var(--line) 1.4px,transparent 1.6px);background-size:12px 12px;opacity:.7}
+.art .ph{position:absolute;inset:auto 12px 12px 12px;display:grid;gap:6px;padding:8px 10px;border-radius:14px;background:color-mix(in srgb,var(--card) 82%,transparent);backdrop-filter:blur(6px)}
+.art img.char{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 0}
+.art img.char.alt{opacity:0;transition:opacity .35s ease}
+.art img.char.alt.on{opacity:1}
+.art .credit{position:absolute;top:12px;right:12px;font-size:.66rem;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--card) 80%,transparent);color:var(--muted)}
+.art .ph-label{position:absolute;top:18px;left:18px;right:18px;font-size:.78rem;color:var(--muted)}
+.art .ph-label b{display:block;font-family:var(--f-display);font-weight:400;font-size:1.05rem;color:var(--ink)}
+.bubble{background:var(--card);border:1.5px solid var(--ink);border-radius:14px;padding:7px 12px;font-weight:700;position:relative;font-size:.9rem;line-height:1.5}
+.bubble::after{content:"";position:absolute;left:22px;bottom:-7px;width:11px;height:11px;background:var(--card);border-right:1.5px solid var(--ink);border-bottom:1.5px solid var(--ink);transform:rotate(45deg)}
+.art canvas{width:100%;height:36px;display:block}
+
+/* cut sections */
+section.cut{padding-block:48px;border-top:1px solid var(--line)}
+.cut .wrap{display:grid;grid-template-columns:150px minmax(0,1fr);gap:32px}
+@media (max-width:760px){.cut .wrap{grid-template-columns:1fr;gap:12px}}
+.slate{font-family:var(--f-mono);font-size:.75rem;color:var(--muted);line-height:1.6}
+.slate .no{display:block;font-size:1.6rem;color:var(--ink);font-weight:600;letter-spacing:-.02em}
+.slate .tc{color:var(--accent)}
+@media (max-width:760px){.slate{display:flex;gap:14px;align-items:baseline}.slate .no{font-size:1.1rem}}
+.cut .head p{color:var(--muted);margin-top:8px;max-width:40em}
+.panel{margin-top:22px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+.note{font-size:.78rem;color:var(--muted);margin-top:12px}
+
+h2.withico{display:flex;align-items:center;gap:12px}
+h2.withico .ico{width:1.15em;height:1.15em;flex:none;color:var(--accent)}
+.slate .chibi{display:block;width:100%;max-width:140px;height:auto;margin-top:14px}
+@media (max-width:760px){.slate .chibi{width:64px;margin:0 0 0 auto}}
+.brrows{display:grid;gap:10px}
+.brrow{display:grid;grid-template-columns:7em minmax(0,1fr);gap:12px;align-items:center}
+.brlab{font-size:.82rem;font-weight:700}
+.brlab small{display:block;font-weight:400;font-size:.72rem;color:var(--muted)}
+@media (max-width:560px){.brrow{grid-template-columns:1fr;gap:4px}}
+/* player */
+.player{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center}
+.pbtn{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--paper);display:grid;place-items:center;flex:none}
+.pbtn::before{content:"";border-left:11px solid var(--ink);border-top:7px solid transparent;border-bottom:7px solid transparent;margin-left:3px}
+.pbtn.playing{background:var(--accent);border-color:var(--accent)}
+.pbtn.playing::before{border:0;margin:0;width:11px;height:12px;border-left:3px solid #fff;border-right:3px solid #fff}
+.player canvas{width:100%;height:48px;display:block}
+.player .meta{font-size:.75rem;color:var(--muted);min-width:4.5em;text-align:right}
+
+/* script diff */
+.script{display:grid;gap:14px}
+.line{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:12px;align-items:start}
+.line .who{font-size:.72rem;letter-spacing:.08em;color:var(--muted);padding-top:4px}
+.line .txt{font-size:1.15rem;font-weight:500}
+del{color:var(--muted);text-decoration-color:var(--accent);text-decoration-thickness:2px}
+ins{text-decoration:none;background:var(--accent-soft);color:var(--accent);padding:0 3px;border-radius:4px}
+.fit{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:6px;font-size:.8rem;color:var(--muted)}
+.fit .ok{color:var(--ok);font-weight:700}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--paper)}
+.seg button{border:0;background:transparent;padding:5px 14px;border-radius:999px;font-size:.82rem;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+
+/* VC matrix */
+.mtx{overflow-x:auto}
+.mtx table{border-collapse:separate;border-spacing:6px;min-width:520px;width:100%}
+.mtx th{font-size:.78rem;font-weight:500;color:var(--muted);text-align:left;padding:4px}
+.mtx th small{display:block;font-family:var(--f-mono);font-size:.68rem}
+.cell{width:100%;border:1px solid var(--line);background:var(--paper);border-radius:12px;padding:10px;display:flex;align-items:center;gap:8px;font-size:.78rem;color:var(--muted)}
+.cell::before{content:"";flex:none;border-left:8px solid var(--ink);border-top:5px solid transparent;border-bottom:5px solid transparent}
+.cell.src{background:var(--sky-soft);border-color:transparent}
+.cell.on{border-color:var(--accent);color:var(--ink);background:var(--accent-soft)}
+.f0wrap{margin-top:16px}
+.f0wrap canvas{width:100%;height:120px;display:block}
+.legend{display:flex;gap:16px;font-size:.75rem;color:var(--muted);flex-wrap:wrap}
+.legend i{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+
+/* chips */
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:6px 14px;font-size:.88rem}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.chip:disabled{opacity:.5;cursor:not-allowed}
+.chip small{font-size:.65rem;margin-left:4px}
+.ctrl{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;margin-block:18px}
+.ctrl label{font-size:.8rem;color:var(--muted)}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.caption{font-family:var(--f-mono);font-size:.78rem;background:var(--paper);border:1px dashed var(--line);border-radius:10px;padding:8px 12px;color:var(--muted);margin-bottom:14px;overflow-wrap:anywhere}
+.caption b{color:var(--ink);font-weight:600}
+
+/* flow */
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;counter-reset:s}
+@media (max-width:860px){.flow{grid-template-columns:1fr}}
+.step{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--paper);display:grid;gap:8px;align-content:start;position:relative}
+.step .n{font-family:var(--f-mono);font-size:.7rem;color:var(--accent)}
+.step h3{font-size:.95rem}
+.step p{font-size:.78rem;color:var(--muted);line-height:1.6}
+.step .pbtn{width:34px;height:34px}
+
+/* faq */
+.faq{display:grid;gap:10px}
+details{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:14px 18px}
+summary{cursor:pointer;font-weight:700}
+details p{margin-top:8px;color:var(--muted);font-size:.9rem}
+
+footer{border-top:1px solid var(--line);padding-block:32px;color:var(--muted);font-size:.8rem}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-between}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* vc rows */
+.vcrows{display:grid;gap:10px}
+.vcrow{display:grid;grid-template-columns:9em minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:stretch}
+@media (max-width:620px){.vcrow{grid-template-columns:1fr 1fr}.vcrow .pf{grid-column:1/-1}}
+.vcrow .pf{font-size:.85rem;font-weight:700;align-self:center}
+.vcrow .pf small{display:block;font-weight:400;color:var(--muted);font-size:.72rem;line-height:1.5}
+.cell small{display:block;font-size:.68rem;color:var(--muted)}
+.cell span{min-width:0}
+.vchead{display:grid;grid-template-columns:9em minmax(0,1fr) minmax(0,1fr);gap:10px;font-size:.72rem;color:var(--muted);letter-spacing:.06em}
+@media (max-width:620px){.vchead{display:none}}
+.loading{font-size:.8rem;color:var(--muted)}
+.credits{display:grid;gap:10px;font-size:.78rem;color:var(--muted);max-width:52em}
+.credits b{color:var(--ink);font-weight:700}
+.credits a{color:var(--sky)}
+
+/* スマホ幅の調整 (390px 前後で確認) */
+@media (max-width:760px){
+  .hero{padding-block:32px 28px}
+  .cut .wrap{position:relative}
+  .slate{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;padding-right:78px;min-height:60px}
+  .slate br{display:none}
+  .slate .no{font-size:1.15rem;white-space:nowrap}
+  .slate .tc{white-space:nowrap}
+  .slate .chibi{position:absolute;top:-10px;right:max(16px,env(safe-area-inset-right,0px));width:66px;max-width:none;margin:0}
+  .panel{padding:16px 14px}
+  .line{grid-template-columns:1fr;gap:2px}
+  .line .txt{font-size:1.05rem}
+  .credits a{overflow-wrap:anywhere}
+  /* 文字を一回り小さく (パソコン向けのサイズのままだと折り返しが多い) */
+  body{font-size:13px;line-height:1.7}
+  .hero h1{font-size:clamp(1.6rem,7.6vw,2.3rem)}
+  .hero .lead{font-size:.88rem}
+  h2{font-size:1.15rem}
+  .cut .head p{font-size:.86rem}
+  .btn{padding:9px 16px;font-size:.85rem}
+  .bubble{font-size:.74rem;padding:5px 10px}
+  .art .ph{inset:auto 10px 10px 10px;padding:6px 8px;gap:5px}
+  .art canvas{height:28px}
+  .chip{font-size:.74rem;padding:5px 11px}
+  .reel-steps span{font-size:.66rem}
+  .line .txt{font-size:.9rem}
+  .brlab{font-size:.74rem}
+  .fit{font-size:.74rem}
+  .caption{font-size:.72rem}
+  .note{font-size:.72rem}
+  .step h3{font-size:.84rem}
+  summary{font-size:.86rem}
+  details p{font-size:.8rem}
+  .credits{font-size:.72rem}
+}
+@media (max-width:400px){
+  body{font-size:12.5px}
+  h2{font-size:1.08rem}
+  .slate{font-size:.7rem}
+  .slate .no{font-size:1.02rem}
+  .line .txt{font-size:.86rem}
+  .player{gap:8px}
+  .player .meta{min-width:3.6em;font-size:.68rem}
+  .pbtn{width:36px;height:36px}
+  .logo{font-size:.95rem;white-space:nowrap}
+  nav.top .wrap{gap:10px}
+  nav.top .badge{font-size:.6rem;padding:2px 8px;letter-spacing:.03em}
+}
+</style>
+<style>
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0;-webkit-text-size-adjust:100%}
+img{max-width:100%}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<nav class="top"><div class="wrap">
+  <span class="logo">IBUKI<b>-VC</b></span>
+  <ul>
+    <li><a href="#edit">セリフ差し替え</a></li>
+    <li><a href="#breath">息の演技</a></li>
+    <li><a href="#vc">声質変換</a></li>
+    <li><a href="#emo">感情</a></li>
+    <li><a href="#speed">話速</a></li>
+    <li><a href="#faq">FAQ</a></li>
+  </ul>
+  <span class="badge hot">研究デモ · モデル非公開</span>
+</div></nav>
+
+<header class="hero"><div class="wrap">
+  <div>
+    <p class="eyebrow">IBUKI-VC · 息の演技に対応した声質変換</p>
+    <h1><em>息づかい</em>まで、<br>その人の声で。</h1>
+    <p class="lead">声と演技はそのままに、セリフ・感情・話す速さを後から直す。息づかいや笑い声まで残したまま、音声を編集する研究のサンプル集です。</p>
+    <div class="ctas">
+      <button class="btn accent" id="reelBtn"><span class="ico"></span>15秒で聴く</button>
+      <a class="btn ghost" href="#edit" style="text-decoration:none">サンプルを見る</a>
+    </div>
+    <div class="reel-steps" id="reelSteps"></div>
+  </div>
+  <div class="art">
+    <img class="char" src="char.webp" alt="ブレザー制服の少女の水彩風イラスト">
+    <img class="char alt" id="charWorried" src="char_worried.webp" alt="" aria-hidden="true" onerror="this.remove()">
+    <span class="credit">Illustration: 生成画像（Anima · 水彩風）</span>
+    <div class="ph">
+      <div class="bubble" id="heroLine">「おはよう、今日も早いね。」</div>
+      <canvas id="heroWave" width="600" height="112"></canvas>
+    </div>
+  </div>
+</div></header>
+
+<!-- C-01 speech edit -->
+<section class="cut" id="edit"><div class="wrap">
+  <div class="slate"><span class="no">C-01</span><span class="tc">TC 00:00:04+12</span><br><span id="editSlate">尺 —</span><img class="chibi" src="chibi/c01.webp" alt="" width="294" height="360" decoding="async"></div>
+  <div>
+    <div class="head">
+      <h2 class="withico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h4"/></svg><span>セリフ差し替え</span></h2>
+      <p>参照音声と新しい台本を入れると、話者・尺・間・抑揚を保ったまま読み替えます。尺が同じなので、作画の口パクはそのまま使えます。</p>
+    </div>
+    <div class="panel">
+      <div class="script">
+        <div class="line"><span class="who">元の台本</span><span class="txt">「お<del>はよう</del>、今日も<del>早い</del>ね。」</span></div>
+        <div class="line"><span class="who">新しい台本</span><span class="txt">「お<ins>かえり</ins>、今日も<ins>遅い</ins>ね。」</span></div>
+      </div>
+      <div class="fit" id="editFit" style="margin-block:14px 12px"></div>
+      <div class="brrows">
+        <div class="brrow"><span class="brlab">元の音声<small>おはよう…</small></span><div class="player" id="pEditA"></div></div>
+        <div class="brrow"><span class="brlab">差し替え後<small>おかえり…</small></span><div class="player" id="pEditB"></div></div>
+      </div>
+      <p class="note">声：つくよみちゃん（元の音声は TTS で作成）。2 つの波形は同じ時間軸で表示しています。</p>
+    </div>
+  </div>
+</div></section>
+
+<!-- C-02 breath -->
+<section class="cut" id="breath"><div class="wrap">
+  <div class="slate"><span class="no">C-02</span><span class="tc">TC 00:00:11+03</span><br>非言語音<img class="chibi" src="chibi/c02.webp" alt="" width="337" height="360" decoding="async"></div>
+  <div>
+    <div class="head">
+      <h2 class="withico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10a3 3 0 1 0-3-3"/><path d="M3 12h15a3 3 0 1 1-3 3"/><path d="M3 16h7"/></svg><span>IBUKI-VC：息の演技に対応した VC</span></h2>
+      <p>息切れ、水面に上がった瞬間の息継ぎ、笑い声、小さな悲鳴、息をのむ音。こうした息の演技は、TTS のセリフ（テキスト）に「はぁ、はぁ」と書いても、どこで、どれくらい、どんな息を入れるかまでは指定しきれません。演じた音声を入力にする VC なら、息のタイミングや強さを含めた演技をそのまま、別の声で再現できます。波形の上の帯は、音響イベント分類器（AST）が非言語音と判定した区間です。</p>
+    </div>
+    <div class="panel">
+      <div class="chips" id="brChips" style="margin-bottom:16px"></div>
+      <div class="script"><div class="line"><span class="who">台本</span><span class="txt" id="breathText"></span></div></div>
+      <div class="fit" id="breathFit" style="margin-block:14px 12px"></div>
+      <div class="brrows">
+        <div class="brrow"><span class="brlab">変換元<small>あみたろ</small></span><div class="player" id="pBreathA"></div></div>
+        <div class="brrow"><span class="brlab">変換後<small>つくよみちゃん</small></span><div class="player" id="pBreathB"></div></div>
+      </div>
+      <p class="note">このデモの原音は、演者の収録の代わりに、あみたろの声の TTS（場面を説明する指示文つき）で作っています。実際の用途では、演者が演じた収録音声を入力にすることを想定しています。帯の濃さは、息・笑い・悲鳴などの非言語音と判定した確率です。</p>
+    </div>
+  </div>
+</div></section>
+
+<!-- C-03 VC -->
+<section class="cut" id="vc"><div class="wrap">
+  <div class="slate"><span class="no">C-03</span><span class="tc">TC 00:00:19+20</span><br>4演技 · あみたろ→つくよみ<img class="chibi" src="chibi/c03.webp" alt="" width="338" height="360" decoding="async"></div>
+  <div>
+    <div class="head">
+      <h2 class="withico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h14l-3-3"/><path d="M20 16H6l3 3"/></svg><span>声質変換</span></h2>
+      <p>あみたろの演技を、演技はそのまま、つくよみちゃんの声に入れ替えます。囁きは囁きのまま、怒りは怒りのまま。下のグラフは原音と変換後の F0（声の高さ）で、音域が移っても抑揚の形が残ることを示しています。</p>
+    </div>
+    <div class="panel">
+      <div class="chips" id="vcChips" style="margin-bottom:16px"></div>
+      <div class="script"><div class="line"><span class="who">演技</span><span class="txt" id="vcText"></span></div></div>
+      <div class="brrows" style="margin-top:16px">
+        <div class="brrow"><span class="brlab">変換元<small>あみたろ</small></span><div class="player" id="pVcA"></div></div>
+        <div class="brrow"><span class="brlab">変換後<small>つくよみちゃん</small></span><div class="player" id="pVcB"></div></div>
+      </div>
+      <div class="f0wrap">
+        <div class="legend"><span><i style="background:var(--sky)"></i>変換元 F0</span><span><i style="background:var(--accent)"></i>変換後 F0</span><span class="mono" id="f0lab"></span></div>
+        <canvas id="f0" width="1000" height="240"></canvas>
+      </div>
+      <p class="note">2 つの波形とグラフは同じ時間軸です。グラフの縦軸は対数（半音）スケール。輪郭相関は両方が有声のフレームでの log F0 の相関です。</p>
+    </div>
+  </div>
+</div></section>
+
+<!-- C-03 emotion -->
+<section class="cut" id="emo"><div class="wrap">
+  <div class="slate"><span class="no">C-04</span><span class="tc">TC 00:00:27+08</span><br>4感情 · 最大<img class="chibi" src="chibi/c04.webp" alt="" width="316" height="360" decoding="async"></div>
+  <div>
+    <div class="head">
+      <h2 class="withico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4 4 0 0 0 7 0"/><path d="M9 9.5h.01M15 9.5h.01"/></svg><span>感情と、その強さ</span></h2>
+      <p>「嘘だよ。そんな残念そうな顔しないでよ。」を、同じ声・同じ尺のまま、感情の種類だけ変えて読み直します。ここでは各感情を、方式で出せる最大の強さにしています。</p>
+    </div>
+    <div class="panel">
+      <div class="chips" id="emoChips"></div>
+      <div class="caption" style="margin-top:16px" id="emoCap"></div>
+      <div class="brrows">
+        <div class="brrow"><span class="brlab">元の音声<small>感情の指定なし</small></span><div class="player" id="pEmoA"></div></div>
+        <div class="brrow"><span class="brlab" id="emoLab">感情つき<small>強さ 最大</small></span><div class="player" id="pEmoB"></div></div>
+      </div>
+      <p class="note">「悲しみ」「嫌悪」は声質で表す感情で、現在の方式では十分な強さに届かないため載せていません。</p>
+    </div>
+  </div>
+</div></section>
+
+<!-- C-04 speed -->
+<section class="cut" id="speed"><div class="wrap">
+  <div class="slate"><span class="no">C-05</span><span class="tc">TC 00:00:35+00</span><br>囁き声 · 0.5×–1.6×<img class="chibi" src="chibi/c05.webp" alt="" width="281" height="360" decoding="async"></div>
+  <div>
+    <div class="head">
+      <h2 class="withico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-5"/><path d="M12 6v1.5M6.3 9.3l1 1M17.7 9.3l-1 1"/></svg><span>囁き声の話速</span></h2>
+      <p>声の高さを変えずに、話す速さだけを変えます。波形を切り貼りする従来手法は、声帯の振動がない囁き声が苦手で、ざらついた揺れが出がちです。同じ囁き声・同じ倍率で聴き比べられます。</p>
+    </div>
+    <div class="panel">
+      <div class="chips" id="spRates" style="margin-bottom:16px"></div>
+      <div class="brrows">
+        <div class="brrow"><span class="brlab">元の音声<small>×1.0</small></span><div class="player" id="pSpO"></div></div>
+        <div class="brrow"><span class="brlab">従来手法<small>WSOLA</small></span><div class="player" id="pSpW"></div></div>
+        <div class="brrow"><span class="brlab">提案手法<small>WSOLA → 生成し直し</small></span><div class="player" id="pSpP"></div></div>
+      </div>
+      <p class="note" id="spNote">波形の横幅は実際の長さに比例しています。</p>
+    </div>
+  </div>
+</div></section>
+
+<!-- C-05 workflow -->
+<section class="cut" id="flow"><div class="wrap">
+  <div class="slate"><span class="no">C-06</span><span class="tc">TC 00:00:42+16</span><br>通しの1シーン<img class="chibi" src="chibi/c06.webp" alt="" width="284" height="360" decoding="async"></div>
+  <div>
+    <div class="head">
+      <h2 class="withico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/><path d="M7 12h3M14 12h3"/></svg><span>編集の工程を、通しで</span></h2>
+      <p>ひとつのセリフに全機能を順番にかけた例です。各段階の出力を再生できます。</p>
+    </div>
+    <div class="panel"><div class="flow" id="flowEl"></div></div>
+  </div>
+</div></section>
+
+<!-- FAQ -->
+<section class="cut" id="faq"><div class="wrap">
+  <div class="slate"><span class="no">FAQ</span></div>
+  <div>
+    <h2>よくある質問</h2>
+    <div class="faq" style="margin-top:20px">
+      <details open><summary>モデルや API は使えますか？</summary><p>公開していません。このサイトは研究成果の音声サンプルを示すためのもので、モデルの重み・推論コード・API はいずれも提供していません。</p></details>
+      <details><summary>なぜモデルを公開しないのですか？</summary><p>短い参照音声から特定の人の声で任意のセリフを作れる技術は、なりすましに悪用されやすいためです。掲載音声はすべて事前生成したもので、このサイトに音声をアップロードする機能もありません。</p></details>
+      <details><summary>使っている声は誰の声ですか？</summary><p>音声合成・声質変換の参照には、利用規約で音声合成への利用が認められているフリーのコーパス（つくよみちゃんコーパス、あみたろの声素材工房の ITA コーパス読み上げ音声）だけを使っています。台本はすべてオリジナルです。掲載音声はすべて合成音声で、声の提供者ご本人が話したものではありません。</p></details>
+      <details><summary>サンプル音声を再利用できますか？</summary><p>試聴のみです。素材としての再配布・二次利用、学習データへの利用はできません。</p></details>
+    </div>
+  </div>
+</div></section>
+
+<footer><div class="wrap">
+  <div class="credits">
+    <p><b>つくよみちゃん</b>　音声合成（声質の参照・声質変換）には、フリー素材キャラクター「つくよみちゃん」が無料公開している音声データを使用しています。■つくよみちゃんコーパス（CV.夢前黎） <a href="https://tyc.rei-yumesaki.net/material/corpus/">https://tyc.rei-yumesaki.net/material/corpus/</a>　当サイトでのつくよみちゃんの発言は公式のものではありません。</p>
+    <p><b>あみたろ</b>　音声素材：あみたろの声素材工房（<a href="https://amitaro.net/">https://amitaro.net/</a>）。合成の参照にあみたろの声を使用しています。あみたろ本人が作成・発話したものではありません。</p>
+    <p>IBUKI-VC — 息の演技に対応した声質変換を中心とする、日本語音声合成の研究デモ。掲載音声はすべて合成音声です。</p>
+  </div>
+</div></footer>
+
+<script>
+(async()=>{
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+let M={clips:{}};
+try{M=await (await fetch("samples/manifest.json")).json()}catch(e){document.querySelectorAll(".panel").forEach(p=>p.insertAdjacentHTML("afterbegin",'<p class="loading">音声データを読み込めませんでした。</p>'))}
+const C=id=>M.clips[id]||{dur:1,peaks:new Array(160).fill(.05),text:""};
+const url=id=>`samples/${id}.mp3`;
+
+/* ---------- audio ---------- */
+const au=new Audio();au.preload="auto";
+let cur=null; // {id, onstop}
+function stopAll(){au.pause();if(cur){const f=cur.onstop;cur=null;f&&f()}}
+function play(id,onstop){stopAll();cur={id,onstop};au.src=url(id);au.currentTime=0;const p=au.play();if(p)p.catch(()=>stopAll());au.onended=()=>{if(cur&&cur.id===id)stopAll()};}
+const prog=id=>cur&&cur.id===id&&au.duration?Math.min(1,au.currentTime/au.duration):-1;
+
+/* ---------- waveform ---------- */
+function drawPeaks(cv,peaks,{progress=-1,widthFrac=1,color,x0=0}={}){
+  const g=cv.getContext("2d"),W=cv.width,H=cv.height;if(!x0)g.clearRect(0,0,W,H);
+  const n=Math.max(16,Math.round(peaks.length*widthFrac)),bw=W*widthFrac/n;
+  const on=color||css("--accent"),off=css("--line"),ink=css("--muted");
+  for(let i=0;i<n;i++){const v=peaks[Math.floor(i/n*peaks.length)],h=Math.max(2,Math.pow(v,.8)*H*.92),x=x0+i*bw;
+    g.fillStyle=progress<0?ink:(i/n<progress?on:off);g.globalAlpha=progress<0?.55:1;g.fillRect(x+bw*.15,(H-h)/2,bw*.7,h)}
+  g.globalAlpha=1;
+}
+const players=[];
+function makePlayer(el,getId,opts={}){
+  el.innerHTML='<button class="pbtn" aria-label="再生"></button><canvas width="900" height="96"></canvas><span class="meta mono"></span>';
+  const b=el.querySelector("button"),cv=el.querySelector("canvas"),meta=el.querySelector(".meta");let raf=0;
+  const p={
+    render(pr=-1){const id=getId(),c=C(id);drawPeaks(cv,c.peaks,{progress:pr,widthFrac:opts.widthFrac?opts.widthFrac(c):1});if(opts.marks)opts.marks(cv,c);meta.textContent=c.dur.toFixed(2)+"s"},
+    idle(){cancelAnimationFrame(raf);b.classList.remove("playing");p.render()},
+    play(){const id=getId();play(id,()=>p.idle());b.classList.add("playing");p.render(0);const t=()=>{if(!cur||cur.id!==id)return;const pr=prog(id);if(pr>=0)p.render(pr);raf=requestAnimationFrame(t)};t()}};
+  b.onclick=()=>b.classList.contains("playing")?stopAll():p.play();
+  players.push(p);p.render();return p;
+}
+
+/* ---------- hero reel ---------- */
+const reel=[["reel_a","原音"],["reel_b","差し替え"],["flow_3","声質変換"],["emo_fear_3.0","不安"],["speed_reel","2倍速"]];
+const stepsEl=document.getElementById("reelSteps");stepsEl.innerHTML=reel.map(r=>`<span>${r[1]}</span>`).join("");
+const steps=[...stepsEl.children],reelBtn=document.getElementById("reelBtn"),heroLine=document.getElementById("heroLine"),heroCv=document.getElementById("heroWave");
+const line=id=>"「"+(C(id).text||"")+"」";
+heroLine.textContent=line("reel_a");drawPeaks(heroCv,C("reel_a").peaks);
+let reelOn=false;
+const charW=()=>document.getElementById("charWorried");
+const setFace=w=>{const el=charW();if(el)el.classList.toggle("on",!!w)};
+function reelReset(){reelOn=false;setFace(false);reelBtn.classList.remove("playing");steps.forEach(s=>s.classList.remove("on"));heroLine.textContent=line("reel_a");drawPeaks(heroCv,C("reel_a").peaks)}
+function runReel(i){
+  if(!reelOn)return;if(i>=reel.length){reelReset();return}
+  const id=reel[i][0];steps.forEach((s,j)=>s.classList.toggle("on",j===i));setFace(id.startsWith("emo_fear"));
+  heroLine.textContent=line(id)+(i===2?"（あみたろの演技をつくよみちゃんの声に）":i===3?"（不安・最大）":i===4?"（2倍速）":"");
+  play(id,()=>{if(reelOn)setTimeout(()=>runReel(i+1),300)});
+  drawPeaks(heroCv,C(id).peaks,{progress:0});
+  const t=()=>{if(!reelOn||!cur||cur.id!==id)return;const pr=prog(id);if(pr>=0)drawPeaks(heroCv,C(id).peaks,{progress:pr});requestAnimationFrame(t)};t();
+}
+reelBtn.onclick=()=>{if(reelOn){reelOn=false;stopAll();reelReset();return}stopAll();reelOn=true;reelBtn.classList.add("playing");runReel(0)};
+const _stop=stopAll;
+
+/* ---------- C-01 ---------- */
+const pEditA=makePlayer(document.getElementById("pEditA"),()=>"edit_a");
+const pEditB=makePlayer(document.getElementById("pEditB"),()=>"edit_b");
+{const a=C("edit_a"),b=C("edit_b"),d=Math.abs(a.dur-b.dur),fr=Math.round(d*24);
+ document.getElementById("editSlate").textContent=`尺 ${a.dur.toFixed(2)}s`;
+ document.getElementById("editFit").innerHTML=`<span class="mono">尺 ${a.dur.toFixed(2)}s → ${b.dur.toFixed(2)}s</span><span class="ok">±${fr} コマ</span>`+(b.sim_source?`<span>話者類似度 ${(+b.sim_source).toFixed(2)}</span>`:"");}
+
+/* ---------- C-02 breath ---------- */
+const bpats=[
+  {id:"goal",name:"ゴール後の息切れ",src:"breath_src",out:"breath_tsu"},
+  {id:"dash",name:"遅刻ダッシュ",src:"breath_dash_src",out:"breath_dash_tsu"},
+  {id:"pool",name:"プールから顔を出す",src:"breath_pool_src",out:"breath_pool_tsu"},
+  {id:"startle",name:"びっくり",src:"breath_startle_src",out:"breath_startle_tsu"},
+  {id:"laugh",name:"くすぐられて",src:"breath_laugh_src",out:"breath_laugh_tsu"},
+  {id:"gasp",name:"息をのむ",src:"breath_gasp_src",out:"breath_gasp_tsu"}].filter(b=>M.clips[b.src]&&M.clips[b.out]);
+let bp=0;
+function breathMarks(cv,c){const bw=c.breath_win;if(!bw)return;const g=cv.getContext("2d"),W=cv.width,H=cv.height,sky=css("--sky");
+  bw.p.forEach((v,i)=>{if(v<.15)return;const t0=i*bw.hop,x0=t0/c.dur*W,x1=Math.min(W,(t0+bw.hop)/c.dur*W);g.globalAlpha=Math.min(1,v);g.fillStyle=sky;g.fillRect(x0,0,x1-x0+1,H*.12)});g.globalAlpha=1}
+const pBreathA=makePlayer(document.getElementById("pBreathA"),()=>bpats[bp].src,{marks:breathMarks});
+const pBreathB=makePlayer(document.getElementById("pBreathB"),()=>bpats[bp].out,{marks:breathMarks});
+const brChips=document.getElementById("brChips");
+function updBr(){const b=bpats[bp];document.getElementById("breathText").textContent="「"+C(b.src).text+"」";
+  const fr=id=>{const w=C(id).breath_win;return w?(w.p.filter(v=>v>.3).length/w.p.length):null},a=fr(b.src),o=fr(b.out);
+  document.getElementById("breathFit").innerHTML=a!=null&&o!=null?`<span>息・笑いなどと判定した区間　変換元 <b class="mono">${Math.round(a*100)}%</b> → 変換後 <b class="mono">${Math.round(o*100)}%</b></span>`:"";
+  pBreathA.render();pBreathB.render()}
+bpats.forEach((b,i)=>{const c=document.createElement("button");c.className="chip";c.textContent=b.name;c.setAttribute("aria-pressed",i===bp);
+  c.onclick=()=>{if(reelOn)reelReset();bp=i;brChips.querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed",x===c));updBr();pBreathA.play()};brChips.appendChild(c)});
+updBr();
+
+/* ---------- C-02 ---------- */
+const perfs=[
+  {id:"whisper",name:"囁き",desc:"あみたろ（ささやき）の演技",src:"vc_whisper_src",out:"vc_whisper_tsu",sn:"あみたろ",on:"つくよみちゃん"},
+  {id:"angry",name:"怒り",desc:"あみたろ（ぷんすか）の演技",src:"vc_angry_src",out:"vc_angry_tsu",sn:"あみたろ",on:"つくよみちゃん"},
+  {id:"happy",name:"はずむ声",desc:"あみたろ（るんるん）の演技",src:"vc_happy_src",out:"vc_happy_tsu",sn:"あみたろ",on:"つくよみちゃん"},
+  {id:"narr",name:"読み上げ",desc:"あみたろの通常の読み上げ",src:"vc_narr_src",out:"vc_narr_tsu",sn:"あみたろ",on:"つくよみちゃん"}];
+const f0cv=document.getElementById("f0"),f0lab=document.getElementById("f0lab");
+let sel=[0,"out"];
+function drawF0(pi){
+  const g=f0cv.getContext("2d"),W=f0cv.width,H=f0cv.height;g.clearRect(0,0,W,H);
+  const p=perfs[pi],a=C(p.src).f0||[],b=C(p.out).f0||[],lo=Math.log2(80),hi=Math.log2(800),y=f=>H-14-(Math.log2(f)-lo)/(hi-lo)*(H-28);
+  g.strokeStyle=css("--line");g.lineWidth=1;g.fillStyle=css("--muted");g.font="20px "+css("--f-mono");
+  [100,200,400].forEach(f=>{g.beginPath();g.moveTo(80,y(f));g.lineTo(W,y(f));g.stroke();g.fillText(f+"Hz",0,y(f)+6)});
+  const ln=(arr,col)=>{g.strokeStyle=col;g.lineWidth=4;g.lineCap="round";g.lineJoin="round";let pen=false;g.beginPath();
+    arr.forEach((f,i)=>{if(!f){pen=false;return}const x=90+i/(arr.length-1)*(W-100);pen?g.lineTo(x,y(f)):g.moveTo(x,y(f));pen=true});g.stroke()};
+  ln(a,css("--sky"));ln(b,css("--accent"));
+  const xs=[],ys=[];a.forEach((f,i)=>{if(f&&b[i]){xs.push(Math.log2(f));ys.push(Math.log2(b[i]))}});
+  let txt=`${p.name}：${p.sn} → ${p.on}`;
+  if(xs.length>10){const m=v=>v.reduce((s,x)=>s+x,0)/v.length,mx=m(xs),my=m(ys);let sxy=0,sxx=0,syy=0;xs.forEach((x,i)=>{sxy+=(x-mx)*(ys[i]-my);sxx+=(x-mx)**2;syy+=(ys[i]-my)**2});
+    const r=sxy/Math.sqrt(sxx*syy),st=12*(my-mx);txt+=`　${st>=0?"+":""}${st.toFixed(1)} 半音 · 輪郭相関 ${r.toFixed(2)}`}
+  f0lab.textContent=txt;
+}
+let vp=0;
+const pVcA=makePlayer(document.getElementById("pVcA"),()=>perfs[vp].src);
+const pVcB=makePlayer(document.getElementById("pVcB"),()=>perfs[vp].out);
+const vcChips=document.getElementById("vcChips");
+function updVc(){const p=perfs[vp];document.getElementById("vcText").innerHTML=`${p.desc}<br>「${C(p.src).text||""}」`;sel=[vp,"out"];drawF0(vp);pVcA.render();pVcB.render()}
+perfs.forEach((p,i)=>{const c=document.createElement("button");c.className="chip";c.textContent=p.name;c.setAttribute("aria-pressed",i===vp);
+  c.onclick=()=>{if(reelOn)reelReset();vp=i;vcChips.querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed",x===c));updVc();pVcA.play()};vcChips.appendChild(c)});
+updVc();
+
+/* ---------- C-03 ---------- */
+const emos=[{id:"happy",name:"喜び"},{id:"anger",name:"怒り"},{id:"surprise",name:"驚き"},{id:"fear",name:"不安"},{id:"sad",name:"悲しみ",dis:1},{id:"disgust",name:"嫌悪",dis:1}];
+let emo="happy";
+const chips=document.getElementById("emoChips"),emoCap=document.getElementById("emoCap"),emoLab=document.getElementById("emoLab");
+const pEmoA=makePlayer(document.getElementById("pEmoA"),()=>"emo_base");
+const pEmoB=makePlayer(document.getElementById("pEmoB"),()=>`emo_${emo}_3.0`);
+function updEmo(){const e=emos.find(x=>x.id===emo);
+  emoCap.innerHTML=`emotion: <b>${e.id}</b> · 強さ <b>最大</b>　声：あみたろ · 尺は固定`;
+  emoLab.innerHTML=`${e.name}<small>強さ 最大</small>`;pEmoA.render();pEmoB.render()}
+emos.forEach(e=>{const b=document.createElement("button");b.className="chip";b.innerHTML=e.name+(e.dis?"<small>研究中</small>":"");b.disabled=!!e.dis;b.setAttribute("aria-pressed",e.id===emo);
+  b.onclick=()=>{if(reelOn)reelReset();emo=e.id;chips.querySelectorAll(".chip").forEach(c=>c.setAttribute("aria-pressed",c===b));updEmo();pEmoB.play()};chips.appendChild(b)});
+updEmo();
+
+/* ---------- C-04 ---------- */
+let spRate=0.6;
+const spRates=document.getElementById("spRates");
+const maxDur=C("speed_0.5").dur||C("vc_whisper_src").dur*2;
+const wf={widthFrac:c=>Math.min(1,c.dur/maxDur)};
+const pSpO=makePlayer(document.getElementById("pSpO"),()=>"vc_whisper_src",wf);
+const pSpW=makePlayer(document.getElementById("pSpW"),()=>"speedw_"+spRate.toFixed(1),wf);
+const pSpP=makePlayer(document.getElementById("pSpP"),()=>"speed_"+spRate.toFixed(1),wf);
+[0.5,0.6,1.6].forEach(r=>{const b=document.createElement("button");b.className="chip mono";b.textContent="×"+r.toFixed(1);b.setAttribute("aria-pressed",r===spRate);
+  b.onclick=()=>{if(reelOn)reelReset();spRate=r;spRates.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));pSpO.render();pSpW.render();pSpP.play()};spRates.appendChild(b)});
+document.getElementById("spNote").textContent=`声：あみたろ（囁き）「${C("vc_whisper_src").text}」（元 ${C("vc_whisper_src").dur.toFixed(2)}s）。倍率を選ぶと提案手法から再生します。波形の横幅は実際の長さに比例しています。`;
+
+/* ---------- C-05 ---------- */
+const flow=[
+  ["flow_1","原音","あみたろの声で TTS したワンカット"],
+  ["flow_2","セリフ差し替え","新しい台本で、同じ尺に読み替え"],
+  ["flow_3","声質変換","演技を残して、つくよみちゃんの声へ"],
+  ["speed_flow","尺合わせ",""]];
+flow[3][2]=`カットの尺 ${C("speed_flow").dur.toFixed(2)}s に合わせて 1.15倍`;
+const flowEl=document.getElementById("flowEl");
+flow.forEach(([id,h,p],i)=>{const d=document.createElement("div");d.className="step";d.innerHTML=`<span class="n">STEP ${i+1}</span><h3>${h}</h3><p>${p}<br><span class="mono">「${C(id).text}」 ${C(id).dur.toFixed(2)}s</span></p>`;
+  const b=document.createElement("button");b.className="pbtn";b.setAttribute("aria-label",h+"を再生");
+  b.onclick=()=>{if(b.classList.contains("playing")){stopAll();return}if(reelOn)reelReset();play(id,()=>b.classList.remove("playing"));b.classList.add("playing")};
+  d.appendChild(b);flowEl.appendChild(d)});
+
+matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",()=>{players.forEach(p=>p.render());drawPeaks(heroCv,C("reel_a").peaks);drawF0(sel[0])});
+})();
+</script>
+</body>
+</html>
