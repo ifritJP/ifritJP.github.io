@@ -1,0 +1,99 @@
+# ifritJP.github.io の .github/workflows/blog2-build.yml に置く。
+#
+# blog2 のソースが push されたら、非公開リポジトリ ifritJP/hugo-blog2-private の
+# テーマを使って Hugo でビルドし、blog2/public をコミットする。
+#
+# 必要な Secret（ifritJP.github.io の Settings → Secrets and variables → Actions）:
+#   HUGO_PRIVATE_TOKEN: ifritJP/hugo-blog2-private の Contents: Read-only だけを持つ Fine-grained PAT
+name: blog2 build
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "blog2/content/**"
+      - "blog2/static/**"
+      - "blog2/layouts/**"
+      - "blog2/archetypes/**"
+      - "blog2/config.toml"
+      - ".github/workflows/blog2-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: blog2-build
+  cancel-in-progress: false
+
+env:
+  HUGO_VERSION: "0.120.4"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: false
+
+      - name: Fetch private theme
+        uses: actions/checkout@v4
+        with:
+          repository: ifritJP/hugo-blog2-private
+          token: ${{ secrets.HUGO_PRIVATE_TOKEN }}
+          path: _private
+
+      - name: Install Hugo
+        run: |
+          curl -fsSL -o hugo.tar.gz \
+            "https://github.com/gohugoio/hugo/releases/download/v${HUGO_VERSION}/hugo_${HUGO_VERSION}_linux-amd64.tar.gz"
+          mkdir -p "$RUNNER_TEMP/hugo"
+          tar -xzf hugo.tar.gz -C "$RUNNER_TEMP/hugo" hugo
+          echo "$RUNNER_TEMP/hugo" >> "$GITHUB_PATH"
+          rm hugo.tar.gz
+
+      - name: Build
+        run: |
+          mkdir -p blog2/themes
+          cp -r _private/themes/. blog2/themes/
+          cd blog2
+          # ローカルでのビルドと同じく public は消さずに上書きする
+          hugo --quiet
+
+      # 削除された記事の HTML だけを消す。既存の生成物には手を付けない。
+      - name: Remove outputs of deleted posts
+        if: github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'
+        run: |
+          git diff --name-only --diff-filter=D "${{ github.event.before }}" "${{ github.sha }}" -- blog2/content/posts \
+            | while read -r path; do
+                case "$path" in *.org|*.md) ;; *) continue ;; esac
+                year=$(basename "$(dirname "$path")")
+                name=$(basename "$path"); name=${name%.*}
+                dir="blog2/public/posts/${year}/$(echo "$name" | tr 'A-Z' 'a-z')"
+                if [ -d "$dir" ]; then echo "remove $dir"; rm -rf "$dir"; fi
+              done
+
+      - name: Commit
+        id: commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A blog2/public
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "no changes"
+          else
+            git commit -m "blog2: build (${GITHUB_SHA::7})"
+            git push origin HEAD:master
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # GITHUB_TOKEN による push では legacy 方式の Pages のビルドが起動しない場合があるため、明示的に要求する
+      - name: Request Pages build
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${GITHUB_REPOSITORY}/pages/builds" --silent || echo "::warning::Pages のビルド要求に失敗しました"
